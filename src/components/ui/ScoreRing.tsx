@@ -116,12 +116,20 @@ export function ScoreBreakdownBars({
   breakdown: ScoreBreakdown;
   compact?: boolean;
 }) {
-  const items = [
-    { label: 'Open Sales Roles', val: breakdown.roles, max: 40, color: 'bg-indigo-500' },
-    { label: 'Freshness (≤14d)', val: breakdown.freshness, max: 20, color: 'bg-emerald-500' },
-    { label: 'Company Size (50-1k)', val: breakdown.size, max: 20, color: 'bg-sky-500' },
-    { label: 'B2B Tech Industry', val: breakdown.industry, max: 20, color: 'bg-violet-500' },
-  ];
+  const isTexasModel = typeof breakdown.bullpen === 'number' || typeof breakdown.icp === 'number';
+  const items = isTexasModel
+    ? [
+        { label: 'SDR / BDR Volume', val: breakdown.roles, max: 35, color: 'bg-indigo-500' },
+        { label: 'In-Office Bullpen', val: breakdown.bullpen ?? 0, max: 20, color: 'bg-cyan-500' },
+        { label: 'Freshness (≤14d)', val: breakdown.freshness, max: 20, color: 'bg-emerald-500' },
+        { label: 'SaaS / Cyber ICP', val: breakdown.icp ?? 0, max: 25, color: 'bg-violet-500' },
+      ]
+    : [
+        { label: 'Open Sales Roles', val: breakdown.roles, max: 40, color: 'bg-indigo-500' },
+        { label: 'Freshness (≤14d)', val: breakdown.freshness, max: 20, color: 'bg-emerald-500' },
+        { label: 'Company Size (50-1k)', val: breakdown.size ?? 0, max: 20, color: 'bg-sky-500' },
+        { label: 'B2B Tech Industry', val: breakdown.industry ?? 0, max: 20, color: 'bg-violet-500' },
+      ];
 
   return (
     <div className={compact ? 'space-y-2' : 'space-y-3'}>

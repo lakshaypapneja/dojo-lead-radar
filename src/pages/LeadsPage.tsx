@@ -19,16 +19,24 @@ import type {
   Lead,
   LeadFilters,
   LeadStatus,
-  Region,
   SignalStrength,
+  TexasMetro,
+  WorkMode,
 } from '../types/lead';
-import { CompanyAvatar, SignalBadge, STATUS_OPTIONS } from '../components/ui/Badges';
+import {
+  CompanyAvatar,
+  MetroBadge,
+  SignalBadge,
+  STATUS_OPTIONS,
+  WorkModeBadge,
+} from '../components/ui/Badges';
 import { ScoreRing } from '../components/ui/ScoreRing';
 
 export const DEFAULT_FILTERS: LeadFilters = {
   search: '',
-  region: 'All',
-  country: 'All',
+  metro: 'All',
+  subHub: 'All',
+  workMode: 'All',
   signal: 'All',
   industry: 'All',
   employeeRange: 'All',
@@ -99,13 +107,15 @@ export function LeadsPage({
           q &&
           !l.company_name.toLowerCase().includes(q) &&
           !l.industry.toLowerCase().includes(q) &&
-          !l.country.toLowerCase().includes(q) &&
+          !(l.sub_hub || '').toLowerCase().includes(q) &&
+          !(l.metro || '').toLowerCase().includes(q) &&
           !l.role_titles.some((t) => t.toLowerCase().includes(q))
         ) {
           return false;
         }
-        if (filters.region !== 'All' && l.region !== filters.region) return false;
-        if (filters.country !== 'All' && l.country !== filters.country) return false;
+        if (filters.metro !== 'All' && l.metro !== filters.metro) return false;
+        if (filters.subHub !== 'All' && l.sub_hub !== filters.subHub) return false;
+        if (filters.workMode !== 'All' && (l.work_mode || 'In-Office') !== filters.workMode) return false;
         if (filters.signal !== 'All' && l.signal_strength !== filters.signal) return false;
         if (filters.industry !== 'All' && l.industry !== filters.industry) return false;
         if (filters.employeeRange !== 'All' && l.employee_range !== filters.employeeRange) return false;
@@ -126,14 +136,12 @@ export function LeadsPage({
       });
   }, [leads, filters, sortKey, sortDir]);
 
-  // Keep focusedIndex in range
   useEffect(() => {
     if (focusedIndex >= filteredLeads.length) {
       setFocusedIndex(Math.max(0, filteredLeads.length - 1));
     }
   }, [filteredLeads.length, focusedIndex]);
 
-  // Keyboard shortcuts: / search, J/K navigate, C copy opener, O open job link, Enter open drawer
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -177,20 +185,16 @@ export function LeadsPage({
   }, [filteredLeads, focusedIndex, onCopyOpener, onSelectLead]);
 
   const toggleSort = (key: SortKey) => {
-    if (sortKey === key) {
-      setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
-    } else {
+    if (sortKey === key) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+    else {
       setSortKey(key);
       setSortDir(key === 'company_name' ? 'asc' : 'desc');
     }
   };
 
   const toggleSelectAll = () => {
-    if (selectedIds.size === filteredLeads.length && filteredLeads.length > 0) {
-      setSelectedIds(new Set());
-    } else {
-      setSelectedIds(new Set(filteredLeads.map((l) => l.id)));
-    }
+    if (selectedIds.size === filteredLeads.length && filteredLeads.length > 0) setSelectedIds(new Set());
+    else setSelectedIds(new Set(filteredLeads.map((l) => l.id)));
   };
 
   const toggleOne = (id: string) => {
@@ -202,13 +206,13 @@ export function LeadsPage({
     });
   };
 
-  // Build removable filter chips
   const activeChips: Array<{ label: string; onClear: () => void }> = [];
   if (filters.search) activeChips.push({ label: `Search: "${filters.search}"`, onClear: () => onChangeFilters({ ...filters, search: '' }) });
-  if (filters.region !== 'All') activeChips.push({ label: `Region: ${filters.region}`, onClear: () => onChangeFilters({ ...filters, region: 'All' }) });
-  if (filters.country !== 'All') activeChips.push({ label: `Country: ${filters.country}`, onClear: () => onChangeFilters({ ...filters, country: 'All' }) });
+  if (filters.metro !== 'All') activeChips.push({ label: `Metro: ${filters.metro}`, onClear: () => onChangeFilters({ ...filters, metro: 'All' }) });
+  if (filters.subHub !== 'All') activeChips.push({ label: `Hub: ${filters.subHub}`, onClear: () => onChangeFilters({ ...filters, subHub: 'All' }) });
+  if (filters.workMode !== 'All') activeChips.push({ label: `Mode: ${filters.workMode}`, onClear: () => onChangeFilters({ ...filters, workMode: 'All' }) });
   if (filters.signal !== 'All') activeChips.push({ label: `Signal: ${filters.signal}`, onClear: () => onChangeFilters({ ...filters, signal: 'All' }) });
-  if (filters.industry !== 'All') activeChips.push({ label: `Industry: ${filters.industry}`, onClear: () => onChangeFilters({ ...filters, industry: 'All' }) });
+  if (filters.industry !== 'All') activeChips.push({ label: `Vertical: ${filters.industry}`, onClear: () => onChangeFilters({ ...filters, industry: 'All' }) });
   if (filters.employeeRange !== 'All') activeChips.push({ label: `Size: ${filters.employeeRange}`, onClear: () => onChangeFilters({ ...filters, employeeRange: 'All' }) });
   if (filters.status !== 'All') activeChips.push({ label: `Status: ${filters.status}`, onClear: () => onChangeFilters({ ...filters, status: 'All' }) });
   if (filters.postedWithin !== 30) activeChips.push({ label: `Posted ≤ ${filters.postedWithin}d`, onClear: () => onChangeFilters({ ...filters, postedWithin: 30 }) });
@@ -224,14 +228,13 @@ export function LeadsPage({
 
   return (
     <div className="space-y-4">
-      {/* Header & Presets */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
-            Signal-Scored Leads ({filteredLeads.length})
+            Validated Texas SDR/BDR Bullpens ({filteredLeads.length})
           </h1>
           <p className="text-xs text-zinc-500">
-            Click any row for full account brief & 3-email sequence · Shortcuts:{' '}
+            Austin &amp; DFW live hiring accounts · Shortcuts:{' '}
             <kbd className="rounded bg-zinc-100 dark:bg-zinc-800 px-1 font-mono">/</kbd> search,{' '}
             <kbd className="rounded bg-zinc-100 dark:bg-zinc-800 px-1 font-mono">J/K</kbd> move,{' '}
             <kbd className="rounded bg-zinc-100 dark:bg-zinc-800 px-1 font-mono">C</kbd> copy opener,{' '}
@@ -241,23 +244,11 @@ export function LeadsPage({
 
         <div className="flex flex-wrap items-center gap-2">
           {presets.map((p) => (
-            <div
-              key={p.id}
-              className="group inline-flex items-center rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs"
-            >
-              <button
-                type="button"
-                onClick={() => onChangeFilters(p.filters)}
-                className="px-2.5 py-1.5 font-medium text-zinc-700 dark:text-zinc-300 hover:text-indigo-500"
-              >
+            <div key={p.id} className="group inline-flex items-center rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs">
+              <button type="button" onClick={() => onChangeFilters(p.filters)} className="px-2.5 py-1.5 font-medium text-zinc-700 dark:text-zinc-300 hover:text-indigo-500">
                 {p.name}
               </button>
-              <button
-                type="button"
-                onClick={() => onDeletePreset(p.id)}
-                title="Delete preset"
-                className="pr-2 text-zinc-400 hover:text-rose-500"
-              >
+              <button type="button" onClick={() => onDeletePreset(p.id)} title="Delete preset" className="pr-2 text-zinc-400 hover:text-rose-500">
                 <X className="h-3 w-3" />
               </button>
             </div>
@@ -273,18 +264,10 @@ export function LeadsPage({
                 placeholder="Preset name..."
                 className="w-32 rounded-lg border border-indigo-500 bg-white dark:bg-zinc-900 px-2 py-1 text-xs focus:outline-none"
               />
-              <button
-                type="button"
-                onClick={handleSavePreset}
-                className="rounded-lg bg-indigo-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-indigo-500"
-              >
+              <button type="button" onClick={handleSavePreset} className="rounded-lg bg-indigo-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-indigo-500">
                 Save
               </button>
-              <button
-                type="button"
-                onClick={() => setSavingPreset(false)}
-                className="rounded-lg p-1 text-zinc-400 hover:text-zinc-600"
-              >
+              <button type="button" onClick={() => setSavingPreset(false)} className="rounded-lg p-1 text-zinc-400 hover:text-zinc-600">
                 <X className="h-3.5 w-3.5" />
               </button>
             </div>
@@ -301,7 +284,7 @@ export function LeadsPage({
 
           <button
             type="button"
-            onClick={() => onExportCsv(filteredLeads, 'dojo-filtered-leads.csv')}
+            onClick={() => onExportCsv(filteredLeads, 'texas-sdr-bullpens.csv')}
             className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800"
           >
             <Download className="h-3.5 w-3.5" />
@@ -312,29 +295,37 @@ export function LeadsPage({
 
       {/* Filter Bar */}
       <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-4 space-y-3">
-        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8">
-          {/* Search */}
+        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-9">
           <div className="relative xl:col-span-2">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
             <input
               ref={searchInputRef}
               value={filters.search}
               onChange={(e) => onChangeFilters({ ...filters, search: e.target.value })}
-              placeholder="Search company, role, country..."
+              placeholder="Search company, role, hub..."
               className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 py-1.5 pl-8 pr-3 text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:border-indigo-500 focus:outline-none"
             />
           </div>
 
           <select
-            value={filters.region}
-            onChange={(e) =>
-              onChangeFilters({ ...filters, region: e.target.value as Region | 'All', country: 'All' })
-            }
+            value={filters.metro}
+            onChange={(e) => onChangeFilters({ ...filters, metro: e.target.value as TexasMetro | 'All', subHub: 'All' })}
             className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-900 dark:text-zinc-100 focus:border-indigo-500 focus:outline-none"
           >
-            <option value="All">All Regions</option>
-            <option value="US">United States</option>
-            <option value="Europe">Europe</option>
+            <option value="All">All TX Metros</option>
+            <option value="Austin">Austin (Silicon Hills)</option>
+            <option value="DFW">Dallas–Fort Worth</option>
+          </select>
+
+          <select
+            value={filters.workMode}
+            onChange={(e) => onChangeFilters({ ...filters, workMode: e.target.value as WorkMode | 'All' })}
+            className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-900 dark:text-zinc-100 focus:border-indigo-500 focus:outline-none"
+          >
+            <option value="All">All Work Modes</option>
+            <option value="In-Office">In-Office Bullpen</option>
+            <option value="Hybrid">Hybrid</option>
+            <option value="Remote">Remote</option>
           </select>
 
           <select
@@ -344,8 +335,8 @@ export function LeadsPage({
           >
             <option value="All">All Signals</option>
             <option value="High">High (70+)</option>
-            <option value="Medium">Medium (40-69)</option>
-            <option value="Low">Low (&lt;40)</option>
+            <option value="Medium">Medium (45-69)</option>
+            <option value="Low">Low (&lt;45)</option>
           </select>
 
           <select
@@ -353,26 +344,20 @@ export function LeadsPage({
             onChange={(e) => onChangeFilters({ ...filters, industry: e.target.value })}
             className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-900 dark:text-zinc-100 focus:border-indigo-500 focus:outline-none"
           >
-            <option value="All">All Industries</option>
+            <option value="All">All Verticals</option>
             {industries.map((ind) => (
-              <option key={ind} value={ind}>
-                {ind}
-              </option>
+              <option key={ind} value={ind}>{ind}</option>
             ))}
           </select>
 
           <select
             value={filters.employeeRange}
-            onChange={(e) =>
-              onChangeFilters({ ...filters, employeeRange: e.target.value as EmployeeRange | 'All' })
-            }
+            onChange={(e) => onChangeFilters({ ...filters, employeeRange: e.target.value as EmployeeRange | 'All' })}
             className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-900 dark:text-zinc-100 focus:border-indigo-500 focus:outline-none"
           >
             <option value="All">All Sizes</option>
             {EMPLOYEE_RANGES.map((r) => (
-              <option key={r} value={r}>
-                {r} emp
-              </option>
+              <option key={r} value={r}>{r} emp</option>
             ))}
           </select>
 
@@ -383,9 +368,7 @@ export function LeadsPage({
           >
             <option value="All">All Statuses</option>
             {STATUS_OPTIONS.map((st) => (
-              <option key={st} value={st}>
-                {st}
-              </option>
+              <option key={st} value={st}>{st}</option>
             ))}
           </select>
 
@@ -400,7 +383,6 @@ export function LeadsPage({
           </select>
         </div>
 
-        {/* Min open roles slider + active chips */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 dark:border-zinc-800/80 pt-3">
           <div className="flex items-center gap-3">
             <span className="inline-flex items-center gap-1.5 text-xs text-zinc-500">
@@ -411,19 +393,16 @@ export function LeadsPage({
             <input
               type="range"
               min={1}
-              max={12}
+              max={8}
               value={filters.minOpenRoles}
               onChange={(e) => onChangeFilters({ ...filters, minOpenRoles: Number(e.target.value) })}
-              className="h-1.5 w-32 accent-indigo-600"
+              className="h-1.5 w-28 accent-indigo-600"
             />
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
             {activeChips.map((chip) => (
-              <span
-                key={chip.label}
-                className="inline-flex items-center gap-1 rounded-full border border-indigo-500/25 bg-indigo-500/10 px-2.5 py-0.5 text-[11px] font-medium text-indigo-600 dark:text-indigo-300"
-              >
+              <span key={chip.label} className="inline-flex items-center gap-1 rounded-full border border-indigo-500/25 bg-indigo-500/10 px-2.5 py-0.5 text-[11px] font-medium text-indigo-600 dark:text-indigo-300">
                 {chip.label}
                 <button type="button" onClick={chip.onClear} className="hover:text-indigo-400">
                   <X className="h-3 w-3" />
@@ -431,11 +410,7 @@ export function LeadsPage({
               </span>
             ))}
             {activeChips.length > 0 && (
-              <button
-                type="button"
-                onClick={() => onChangeFilters(DEFAULT_FILTERS)}
-                className="text-[11px] font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200 underline underline-offset-2 ml-1"
-              >
+              <button type="button" onClick={() => onChangeFilters(DEFAULT_FILTERS)} className="text-[11px] font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200 underline underline-offset-2 ml-1">
                 Reset all
               </button>
             )}
@@ -443,7 +418,7 @@ export function LeadsPage({
         </div>
       </div>
 
-      {/* Bulk Action Bar */}
+      {/* Bulk Bar */}
       <AnimatePresence>
         {selectedIds.size > 0 && (
           <motion.div
@@ -475,18 +450,13 @@ export function LeadsPage({
                 type="button"
                 onClick={() => {
                   const sel = filteredLeads.filter((l) => selectedIds.has(l.id));
-                  onExportCsv(sel, 'dojo-selected-leads.csv');
+                  onExportCsv(sel, 'texas-selected-bullpens.csv');
                 }}
                 className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-indigo-500"
               >
                 <Download className="h-3 w-3" /> Export selected
               </button>
-              <button
-                type="button"
-                onClick={() => setSelectedIds(new Set())}
-                className="rounded-lg p-1 text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
-                title="Clear selection"
-              >
+              <button type="button" onClick={() => setSelectedIds(new Set())} className="rounded-lg p-1 text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200">
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
             </div>
@@ -494,18 +464,14 @@ export function LeadsPage({
         )}
       </AnimatePresence>
 
-      {/* Hover Quick Preview Strip */}
+      {/* Hover Preview Strip */}
       <div className="min-h-[44px] rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/80 dark:bg-zinc-900/40 px-4 py-2.5 text-xs flex items-center justify-between gap-4">
         {hoveredLead ? (
           <>
             <div className="flex items-center gap-2.5 min-w-0">
               <Sparkles className="h-3.5 w-3.5 shrink-0 text-indigo-500" />
-              <span className="font-semibold text-zinc-900 dark:text-zinc-100 shrink-0">
-                {hoveredLead.company_name}:
-              </span>
-              <span className="truncate text-zinc-600 dark:text-zinc-400">
-                {hoveredLead.why_now}
-              </span>
+              <span className="font-semibold text-zinc-900 dark:text-zinc-100 shrink-0">{hoveredLead.company_name}:</span>
+              <span className="truncate text-zinc-600 dark:text-zinc-400">{hoveredLead.why_now}</span>
             </div>
             <button
               type="button"
@@ -517,7 +483,7 @@ export function LeadsPage({
           </>
         ) : (
           <span className="text-zinc-500">
-            Hover over any company row for an instant why-now preview, or click a score ring to inspect its breakdown.
+            Hover over any Texas bullpen row for an instant why-now preview, or click a score ring to inspect the 35/20/20/25 breakdown.
           </span>
         )}
       </div>
@@ -546,15 +512,11 @@ export function LeadsPage({
                     Score <ArrowUpDown className="h-3 w-3" />
                   </button>
                 </th>
-                <th className="px-3 py-3">Signal</th>
+                <th className="px-3 py-3">Metro / Hub</th>
+                <th className="px-3 py-3">Mode</th>
                 <th className="px-3 py-3">
                   <button type="button" onClick={() => toggleSort('open_sales_roles')} className="inline-flex items-center gap-1 hover:text-zinc-900 dark:hover:text-zinc-200">
-                    Open Roles <ArrowUpDown className="h-3 w-3" />
-                  </button>
-                </th>
-                <th className="px-3 py-3">
-                  <button type="button" onClick={() => toggleSort('hiring_velocity')} className="inline-flex items-center gap-1 hover:text-zinc-900 dark:hover:text-zinc-200">
-                    Velocity <ArrowUpDown className="h-3 w-3" />
+                    Roles <ArrowUpDown className="h-3 w-3" />
                   </button>
                 </th>
                 <th className="px-3 py-3">
@@ -562,7 +524,7 @@ export function LeadsPage({
                     Newest <ArrowUpDown className="h-3 w-3" />
                   </button>
                 </th>
-                <th className="px-3 py-3">Target Contact</th>
+                <th className="px-3 py-3">Target Buyer</th>
                 <th className="px-3 py-3">Status</th>
                 <th className="px-3 py-3 text-right">Proof</th>
               </tr>
@@ -571,7 +533,7 @@ export function LeadsPage({
               {filteredLeads.length === 0 ? (
                 <tr>
                   <td colSpan={10} className="py-14 text-center text-sm text-zinc-500">
-                    No leads match your current filters. Try relaxing the minimum open roles or date window.
+                    No Texas SDR/BDR accounts match your current filters.
                   </td>
                 </tr>
               ) : (
@@ -587,48 +549,37 @@ export function LeadsPage({
                       }}
                       onClick={() => onSelectLead(lead)}
                       className={`cursor-pointer transition-colors ${
-                        isFocused
-                          ? 'bg-indigo-500/8 dark:bg-indigo-500/10'
-                          : 'hover:bg-zinc-50 dark:hover:bg-zinc-800/40'
+                        isFocused ? 'bg-indigo-500/8 dark:bg-indigo-500/10' : 'hover:bg-zinc-50 dark:hover:bg-zinc-800/40'
                       }`}
                     >
                       <td className="px-3 py-3" onClick={(e) => e.stopPropagation()}>
-                        <input
-                          type="checkbox"
-                          checked={isSelected}
-                          onChange={() => toggleOne(lead.id)}
-                          className="h-3.5 w-3.5 rounded accent-indigo-600"
-                        />
+                        <input type="checkbox" checked={isSelected} onChange={() => toggleOne(lead.id)} className="h-3.5 w-3.5 rounded accent-indigo-600" />
                       </td>
                       <td className="px-3 py-3">
                         <div className="flex items-center gap-2.5">
                           <CompanyAvatar initials={lead.logo.initials} color={lead.logo.color} />
                           <div>
-                            <div className="font-semibold text-zinc-900 dark:text-zinc-100">
-                              {lead.company_name}
+                            <div className="flex items-center gap-2">
+                              <span className="font-semibold text-zinc-900 dark:text-zinc-100">{lead.company_name}</span>
+                              <SignalBadge signal={lead.signal_strength} size="xs" />
                             </div>
                             <div className="text-[11px] text-zinc-500">
-                              {lead.industry} · {lead.country} · {lead.employee_range}
+                              {lead.industry} · {lead.employee_range}
                             </div>
                           </div>
                         </div>
                       </td>
                       <td className="px-3 py-3">
-                        <ScoreRing
-                          score={lead.score}
-                          signal={lead.signal_strength}
-                          breakdown={lead.score_breakdown}
-                          size={38}
-                        />
+                        <ScoreRing score={lead.score} signal={lead.signal_strength} breakdown={lead.score_breakdown} size={38} />
                       </td>
                       <td className="px-3 py-3">
-                        <SignalBadge signal={lead.signal_strength} />
+                        <MetroBadge metro={lead.metro} subHub={lead.sub_hub} />
+                      </td>
+                      <td className="px-3 py-3">
+                        <WorkModeBadge mode={lead.work_mode} />
                       </td>
                       <td className="px-3 py-3 font-mono font-semibold text-zinc-900 dark:text-zinc-100">
                         {lead.open_sales_roles}
-                      </td>
-                      <td className="px-3 py-3 font-mono text-emerald-600 dark:text-emerald-400">
-                        {lead.hiring_velocity}/wk
                       </td>
                       <td className="px-3 py-3 font-mono text-zinc-500 whitespace-nowrap">
                         {lead.newest_posting_date}
@@ -639,7 +590,7 @@ export function LeadsPage({
                           target="_blank"
                           rel="noopener noreferrer"
                           onClick={(e) => e.stopPropagation()}
-                          className="inline-flex items-center gap-1 text-zinc-700 dark:text-zinc-300 hover:text-indigo-500 hover:underline"
+                          className="inline-flex items-center gap-1 text-zinc-700 dark:text-zinc-300 hover:text-indigo-500 hover:underline whitespace-nowrap"
                         >
                           {lead.target_contacts[0]?.title}
                           <ExternalLink className="h-3 w-3 text-zinc-400" />
@@ -652,9 +603,7 @@ export function LeadsPage({
                           className="whitespace-nowrap rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 py-1 text-[11px] font-medium text-zinc-800 dark:text-zinc-200 focus:border-indigo-500 focus:outline-none"
                         >
                           {STATUS_OPTIONS.map((st) => (
-                            <option key={st} value={st}>
-                              {st}
-                            </option>
+                            <option key={st} value={st}>{st}</option>
                           ))}
                         </select>
                       </td>

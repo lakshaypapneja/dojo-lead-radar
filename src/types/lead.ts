@@ -1,5 +1,9 @@
 export type Region = 'US' | 'Europe';
 
+export type TexasMetro = 'Austin' | 'DFW';
+
+export type WorkMode = 'In-Office' | 'Hybrid' | 'Remote';
+
 export type SignalStrength = 'High' | 'Medium' | 'Low';
 
 export type LeadStatus =
@@ -18,10 +22,12 @@ export type EmployeeRange =
   | '2500-5000';
 
 export interface ScoreBreakdown {
-  roles: number;     // 0 - 40
-  freshness: number; // 0 - 20
-  size: number;      // 0 - 20
-  industry: number;  // 0 - 20
+  roles: number;      // 0 - 35 (Texas SDR/BDR volume)
+  bullpen?: number;   // 0 - 20 (In-Office / Hybrid bullpen signal)
+  freshness: number;  // 0 - 20 (<= 14 days)
+  icp?: number;       // 0 - 25 (B2B SaaS / Cyber + 50-1k size)
+  size?: number;      // legacy fallback
+  industry?: number;  // legacy fallback
 }
 
 export interface TargetContact {
@@ -55,8 +61,12 @@ export interface Lead {
   industry: string;
   country: string;
   region: Region;
+  metro?: TexasMetro;
+  sub_hub?: string;
+  work_mode?: WorkMode;
   employee_range: EmployeeRange;
   open_sales_roles: number;
+  sdr_roles_count?: number;
   role_titles: string[];
   newest_posting_date: string; // YYYY-MM-DD
   oldest_posting_date: string; // YYYY-MM-DD
@@ -80,10 +90,19 @@ export interface Lead {
 export interface LeadsDataset {
   meta: {
     is_sample: boolean;
+    niche?: string;
     generated_at: string;
     source: string;
     actor?: string;
     total_raw_jobs?: number;
+    validation?: {
+      raw: number;
+      dupesDropped: number;
+      nonSalesDropped: number;
+      nonB2bDropped: number;
+      nonTexasDropped: number;
+      accepted: number;
+    };
     total_leads: number;
   };
   leads: Lead[];
@@ -97,10 +116,11 @@ export interface FilterPreset {
 
 export interface LeadFilters {
   search: string;
-  region: Region | 'All';
-  country: string; // 'All' or country name
+  metro: TexasMetro | 'All';
+  subHub: string; // 'All' or sub_hub name (Austin, Dallas, Plano, Frisco, Irving, Round Rock, Fort Worth)
+  workMode: WorkMode | 'All';
   signal: SignalStrength | 'All';
-  industry: string; // 'All' or industry
+  industry: string;
   employeeRange: EmployeeRange | 'All';
   status: LeadStatus | 'All';
   postedWithin: 7 | 14 | 30;

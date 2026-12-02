@@ -337,10 +337,10 @@ export default function App() {
                 {activePage === 'map' && (
                   <MapPage
                     leads={leads}
-                    onFilterByCountry={(country, region) => {
-                      setFilters({ ...DEFAULT_FILTERS, country, region });
+                    onFilterByHub={(subHub, metro) => {
+                      setFilters({ ...DEFAULT_FILTERS, subHub, metro });
                       setActivePage('leads');
-                      pushToast(`Filtered Leads to ${country}`, 'info');
+                      pushToast(`Filtered Leads to ${subHub}, TX`, 'info');
                     }}
                   />
                 )}

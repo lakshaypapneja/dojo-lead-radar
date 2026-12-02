@@ -15,7 +15,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import type { Lead, LeadStatus } from '../../types/lead';
-import { CompanyAvatar, SignalBadge, STATUS_OPTIONS } from './Badges';
+import { CompanyAvatar, MetroBadge, SignalBadge, STATUS_OPTIONS, WorkModeBadge } from './Badges';
 import { ScoreBreakdownBars, ScoreRing } from './ScoreRing';
 
 interface LeadDrawerProps {
@@ -76,6 +76,8 @@ export function LeadDrawer({
                       {lead.company_name}
                     </h2>
                     <SignalBadge signal={lead.signal_strength} />
+                    {lead.metro && <MetroBadge metro={lead.metro} subHub={lead.sub_hub} />}
+                    {lead.work_mode && <WorkModeBadge mode={lead.work_mode} />}
                   </div>
                   <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-500">
                     <span className="inline-flex items-center gap-1">

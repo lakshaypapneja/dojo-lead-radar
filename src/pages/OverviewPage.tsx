@@ -28,7 +28,7 @@ import {
 } from 'lucide-react';
 import type { Lead } from '../types/lead';
 import { AnimatedNumber } from '../components/ui/AnimatedNumber';
-import { CompanyAvatar, SignalBadge } from '../components/ui/Badges';
+import { CompanyAvatar, MetroBadge, SignalBadge, WorkModeBadge } from '../components/ui/Badges';
 import { ScoreRing } from '../components/ui/ScoreRing';
 
 interface OverviewPageProps {
@@ -40,8 +40,8 @@ interface OverviewPageProps {
   onJumpHighSignal: () => void;
 }
 
-const REGION_COLORS = ['#6366f1', '#06b6d4'];
-const SIGNAL_COLORS = ['#10b981', '#f59e0b', '#71717a'];
+const METRO_COLORS = ['#8b5cf6', '#0ea5e9'];
+const WORKMODE_COLORS = ['#6366f1', '#06b6d4', '#71717a'];
 
 export function OverviewPage({
   leads,
@@ -53,7 +53,7 @@ export function OverviewPage({
 }: OverviewPageProps) {
   const isDark = theme === 'dark';
   const gridColor = isDark ? '#27272a' : '#e4e4e7';
-  const axisColor = isDark ? '#71717a' : '#71717a';
+  const axisColor = '#71717a';
   const tooltipStyle = {
     backgroundColor: isDark ? '#18181b' : '#ffffff',
     borderColor: isDark ? '#27272a' : '#e4e4e7',
@@ -63,12 +63,8 @@ export function OverviewPage({
   };
 
   const metrics = useMemo(() => {
-    const now = Date.now();
     const highSignal = leads.filter((l) => l.signal_strength === 'High');
-    const newHighThisWeek = highSignal.filter((l) => {
-      const days = (now - Date.parse(l.newest_posting_date)) / 86400000;
-      return days <= 7;
-    });
+    const inOfficeOrHybrid = leads.filter((l) => (l.work_mode || 'In-Office') !== 'Remote');
     const totalRoles = leads.reduce((sum, l) => sum + l.open_sales_roles, 0);
     const contacted = leads.filter((l) =>
       ['Contacted', 'Replied', 'Demo booked'].includes(l.status)
@@ -77,24 +73,24 @@ export function OverviewPage({
     const activeLeads = leads.filter((l) => l.status !== 'Not a fit');
     const pipelineValue = activeLeads.length * assumedDealSize;
 
-    // Region split
-    const usCount = leads.filter((l) => l.region === 'US').length;
-    const euCount = leads.filter((l) => l.region === 'Europe').length;
-    const regionData = [
-      { name: 'United States', value: usCount },
-      { name: 'Europe', value: euCount },
+    // Austin vs DFW Metro Split
+    const austinCount = leads.filter((l) => l.metro === 'Austin').length;
+    const dfwCount = leads.filter((l) => l.metro === 'DFW').length;
+    const metroData = [
+      { name: 'Austin (Silicon Hills)', value: austinCount },
+      { name: 'Dallas–Fort Worth (DFW)', value: dfwCount },
     ];
 
-    // Signal split
-    const signalData = [
-      { name: 'High (70+)', value: highSignal.length },
-      { name: 'Medium (40-69)', value: leads.filter((l) => l.signal_strength === 'Medium').length },
-      { name: 'Low (<40)', value: leads.filter((l) => l.signal_strength === 'Low').length },
+    // Work Mode Split (In-Office vs Hybrid vs Remote)
+    const workModeData = [
+      { name: 'In-Office', value: leads.filter((l) => (l.work_mode || 'In-Office') === 'In-Office').length },
+      { name: 'Hybrid', value: leads.filter((l) => l.work_mode === 'Hybrid').length },
+      { name: 'Remote', value: leads.filter((l) => l.work_mode === 'Remote').length },
     ];
 
-    // Top 10 companies by open roles
+    // Top 10 Texas SDR Bullpens by open roles
     const topCompanies = [...leads]
-      .sort((a, b) => b.open_sales_roles - a.open_sales_roles)
+      .sort((a, b) => b.open_sales_roles - a.open_sales_roles || b.score - a.score)
       .slice(0, 10)
       .map((l) => ({
         name: l.company_name,
@@ -102,7 +98,7 @@ export function OverviewPage({
         score: l.score,
       }));
 
-    // Postings over time (bucketed across last 30 days)
+    // Postings over last 30 days
     const dayCounts = new Map<string, number>();
     for (let i = 29; i >= 0; i--) {
       const d = new Date();
@@ -132,22 +128,24 @@ export function OverviewPage({
 
     // Hiring velocity leaderboard
     const velocityLeaderboard = [...leads]
-      .sort((a, b) => b.hiring_velocity - a.hiring_velocity || b.score - a.score)
+      .sort((a, b) => b.open_sales_roles - a.open_sales_roles || b.score - a.score)
       .slice(0, 6);
 
-    // Top 5 hot right now
-    const hotRightNow = [...leads].sort((a, b) => b.score - a.score || b.open_sales_roles - a.open_sales_roles).slice(0, 5);
+    // Top 5 Hot Texas Bullpens
+    const hotRightNow = [...leads]
+      .sort((a, b) => b.score - a.score || b.open_sales_roles - a.open_sales_roles)
+      .slice(0, 5);
 
     return {
       totalLeads: leads.length,
       highSignalCount: highSignal.length,
-      newHighThisWeekCount: newHighThisWeek.length,
+      inOfficeOrHybridCount: inOfficeOrHybrid.length,
       totalRoles,
       contacted,
       demosBooked,
       pipelineValue,
-      regionData,
-      signalData,
+      metroData,
+      workModeData,
       topCompanies,
       postingsOverTime,
       industryData,
@@ -158,79 +156,79 @@ export function OverviewPage({
 
   const kpiCards = [
     {
-      label: 'Total Leads',
+      label: 'Texas B2B Accounts',
       value: metrics.totalLeads,
       format: 'number' as const,
       icon: Building2,
       color: '#6366f1',
-      spark: [34, 38, 42, 47, 51, 56, metrics.totalLeads],
+      spark: [40, 58, 74, 92, 110, 128, metrics.totalLeads],
     },
     {
-      label: 'High-Signal Leads',
+      label: 'High-Signal Bullpens',
       value: metrics.highSignalCount,
       format: 'number' as const,
       icon: Flame,
       color: '#10b981',
-      spark: [12, 15, 18, 22, 26, 29, metrics.highSignalCount],
+      spark: [10, 18, 25, 34, 42, 50, metrics.highSignalCount],
     },
     {
-      label: 'Open Sales Roles',
+      label: 'Live TX SDR/BDR Roles',
       value: metrics.totalRoles,
       format: 'number' as const,
       icon: Briefcase,
       color: '#06b6d4',
-      spark: [160, 195, 220, 255, 290, 315, metrics.totalRoles],
+      spark: [65, 95, 128, 160, 195, 225, metrics.totalRoles],
     },
     {
-      label: 'Contacted',
-      value: metrics.contacted,
+      label: 'In-Office / Hybrid Floors',
+      value: metrics.inOfficeOrHybridCount,
       format: 'number' as const,
       icon: Send,
-      color: '#3b82f6',
-      spark: [4, 7, 10, 13, 15, 17, metrics.contacted],
+      color: '#8b5cf6',
+      spark: [30, 48, 66, 84, 102, 118, metrics.inOfficeOrHybridCount],
     },
     {
       label: 'Demos Booked',
       value: metrics.demosBooked,
       format: 'number' as const,
       icon: CalendarCheck,
-      color: '#8b5cf6',
-      spark: [0, 1, 1, 2, 3, 3, metrics.demosBooked],
+      color: '#3b82f6',
+      spark: [0, 0, 1, 1, 2, 2, metrics.demosBooked],
     },
     {
-      label: 'Est. Pipeline Value',
+      label: 'Est. Texas Pipeline',
       value: metrics.pipelineValue,
       format: 'currency' as const,
       icon: DollarSign,
       color: '#f59e0b',
-      spark: [750, 900, 1020, 1140, 1250, 1320, Math.round(metrics.pipelineValue / 1000)],
+      spark: [800, 1200, 1650, 2100, 2500, 2900, Math.round(metrics.pipelineValue / 1000)],
     },
   ];
 
   return (
     <div className="space-y-6">
-      {/* Hero Strip */}
+      {/* Texas Beachhead Hero Strip */}
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        className="relative overflow-hidden rounded-2xl border border-indigo-500/25 bg-gradient-to-r from-indigo-600/15 via-indigo-500/8 to-cyan-500/10 p-6"
+        className="relative overflow-hidden rounded-2xl border border-indigo-500/25 bg-gradient-to-r from-indigo-600/15 via-violet-500/8 to-cyan-500/10 p-6"
       >
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1.5">
             <div className="inline-flex items-center gap-2 rounded-full border border-indigo-500/30 bg-indigo-500/15 px-3 py-0.5 text-xs font-medium text-indigo-600 dark:text-indigo-300">
               <TrendingUp className="h-3.5 w-3.5" />
-              Live Buying-Intent Signal · US & Europe
+              Texas Beachhead (Austin + DFW) · #1 Actively Hiring US Market (38.9% Active)
             </div>
             <h1 className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50 sm:text-2xl">
-              This week:{' '}
+              Live right now:{' '}
               <AnimatedNumber
-                value={metrics.newHighThisWeekCount}
+                value={metrics.highSignalCount}
                 className="font-bold text-indigo-600 dark:text-indigo-400"
               />{' '}
-              new high-signal companies are hiring sales reps
+              high-signal Texas SDR/BDR bullpens hiring across Austin &amp; DFW
             </h1>
             <p className="text-sm text-zinc-600 dark:text-zinc-400">
-              Each company is actively onboarding SDRs/BDRs/AEs — prime timing for Letsdojo AI roleplay, call scoring, and live coaching.
+              Focused on in-office &amp; hybrid B2B SaaS and Cybersecurity sales floors — landing via a free cold-call scoring ELG wedge for SDR Managers &amp; Enablement Heads.
             </p>
           </div>
           <button
@@ -238,7 +236,7 @@ export function OverviewPage({
             onClick={onJumpHighSignal}
             className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-semibold text-white shadow-md shadow-indigo-600/20 transition-all hover:bg-indigo-500 hover:-translate-y-0.5"
           >
-            Explore high-signal accounts
+            Inspect Texas High-Signal Bullpens
             <ArrowUpRight className="h-4 w-4" />
           </button>
         </div>
@@ -288,16 +286,16 @@ export function OverviewPage({
         })}
       </div>
 
-      {/* Hot Right Now Carousel */}
+      {/* Hot Right Now — Top 5 Texas SDR Bullpens */}
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Flame className="h-4 w-4 text-emerald-500" />
             <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-              Hot Right Now — Top 5 Accounts
+              Hot Right Now — Top 5 Texas SDR Bullpens
             </h2>
           </div>
-          <span className="text-xs text-zinc-500">Click any card to open full brief & 3-email sequence</span>
+          <span className="text-xs text-zinc-500">Click any score ring to see the 35/20/20/25 Texas Bullpen breakdown</span>
         </div>
         <div className="grid gap-3.5 md:grid-cols-2 lg:grid-cols-5">
           {metrics.hotRightNow.map((lead, idx) => (
@@ -322,17 +320,16 @@ export function OverviewPage({
                 <div className="truncate text-sm font-semibold text-zinc-900 dark:text-zinc-100 group-hover:text-indigo-500 transition-colors">
                   {lead.company_name}
                 </div>
-                <div className="mt-0.5 truncate text-xs text-zinc-500">
-                  {lead.industry} · {lead.country}
+                <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                  <MetroBadge metro={lead.metro} subHub={lead.sub_hub} />
+                  <WorkModeBadge mode={lead.work_mode} />
                 </div>
               </div>
               <div className="mt-3 flex items-center justify-between text-xs">
                 <span className="font-semibold text-zinc-800 dark:text-zinc-200">
-                  {lead.open_sales_roles} open roles
+                  {lead.open_sales_roles} open {lead.open_sales_roles === 1 ? 'role' : 'roles'}
                 </span>
-                <span className="font-mono text-[11px] text-emerald-600 dark:text-emerald-400">
-                  {lead.hiring_velocity}/wk
-                </span>
+                <span className="text-[11px] text-zinc-500">{lead.industry}</span>
               </div>
               <div className="mt-3.5 flex items-center gap-1.5 border-t border-zinc-100 dark:border-zinc-800 pt-3">
                 <a
@@ -362,16 +359,11 @@ export function OverviewPage({
 
       {/* Charts Grid Row 1 */}
       <div className="grid gap-4 lg:grid-cols-12">
-        {/* Postings Over Time */}
         <div className="lg:col-span-6 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-5">
-          <div className="mb-4 flex items-center justify-between">
-            <div>
-              <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                Sales Postings Over Time (Last 30 Days)
-              </h3>
-              <p className="text-xs text-zinc-500">Daily new SDR/BDR/AE postings detected</p>
-            </div>
-          </div>
+          <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+            Texas SDR/BDR Postings Over Time (Last 30 Days)
+          </h3>
+          <p className="mb-4 text-xs text-zinc-500">Validated Austin &amp; DFW outbound sales postings</p>
           <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={metrics.postingsOverTime}>
@@ -385,69 +377,22 @@ export function OverviewPage({
                 <XAxis dataKey="date" tick={{ fontSize: 11, fill: axisColor }} tickLine={false} axisLine={false} minTickGap={24} />
                 <YAxis tick={{ fontSize: 11, fill: axisColor }} tickLine={false} axisLine={false} width={28} />
                 <Tooltip contentStyle={tooltipStyle} />
-                <Area
-                  type="monotone"
-                  dataKey="postings"
-                  stroke="#6366f1"
-                  strokeWidth={2}
-                  fill="url(#postingsGrad)"
-                />
+                <Area type="monotone" dataKey="postings" stroke="#6366f1" strokeWidth={2} fill="url(#postingsGrad)" />
               </AreaChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        {/* Leads by Region Donut */}
+        {/* Austin vs DFW Metro Donut */}
         <div className="lg:col-span-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-5">
-          <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Leads by Region</h3>
-          <p className="mb-3 text-xs text-zinc-500">US vs. Europe coverage</p>
+          <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Austin vs. DFW</h3>
+          <p className="mb-3 text-xs text-zinc-500">Texas beachhead metro split</p>
           <div className="h-44">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
-                <Pie
-                  data={metrics.regionData}
-                  dataKey="value"
-                  nameKey="name"
-                  innerRadius={48}
-                  outerRadius={70}
-                  paddingAngle={4}
-                >
-                  {metrics.regionData.map((_, i) => (
-                    <Cell key={i} fill={REGION_COLORS[i % REGION_COLORS.length]} />
-                  ))}
-                </Pie>
-                <Tooltip contentStyle={tooltipStyle} />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
-          <div className="mt-2 flex items-center justify-center gap-4 text-xs">
-            {metrics.regionData.map((r, i) => (
-              <div key={r.name} className="flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: REGION_COLORS[i] }} />
-                <span className="text-zinc-600 dark:text-zinc-400">{r.name}:</span>
-                <span className="font-semibold text-zinc-900 dark:text-zinc-100">{r.value}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Signal Strength Split */}
-        <div className="lg:col-span-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-5">
-          <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Signal Strength</h3>
-          <p className="mb-3 text-xs text-zinc-500">High 70+ · Medium 40-69 · Low &lt;40</p>
-          <div className="h-44">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={metrics.signalData}
-                  dataKey="value"
-                  nameKey="name"
-                  innerRadius={48}
-                  outerRadius={70}
-                  paddingAngle={4}
-                >
-                  {metrics.signalData.map((_, i) => (
-                    <Cell key={i} fill={SIGNAL_COLORS[i % SIGNAL_COLORS.length]} />
+                <Pie data={metrics.metroData} dataKey="value" nameKey="name" innerRadius={46} outerRadius={68} paddingAngle={4}>
+                  {metrics.metroData.map((_, i) => (
+                    <Cell key={i} fill={METRO_COLORS[i % METRO_COLORS.length]} />
                   ))}
                 </Pie>
                 <Tooltip contentStyle={tooltipStyle} />
@@ -455,10 +400,37 @@ export function OverviewPage({
             </ResponsiveContainer>
           </div>
           <div className="mt-2 flex flex-wrap items-center justify-center gap-3 text-xs">
-            {metrics.signalData.map((s, i) => (
+            {metrics.metroData.map((r, i) => (
+              <div key={r.name} className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: METRO_COLORS[i] }} />
+                <span className="text-zinc-600 dark:text-zinc-400">{r.name.split(' ')[0]}:</span>
+                <span className="font-semibold text-zinc-900 dark:text-zinc-100">{r.value}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Work Mode Split */}
+        <div className="lg:col-span-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-5">
+          <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">SDR Bullpen Mode</h3>
+          <p className="mb-3 text-xs text-zinc-500">In-Office · Hybrid · Remote</p>
+          <div className="h-44">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie data={metrics.workModeData} dataKey="value" nameKey="name" innerRadius={46} outerRadius={68} paddingAngle={4}>
+                  {metrics.workModeData.map((_, i) => (
+                    <Cell key={i} fill={WORKMODE_COLORS[i % WORKMODE_COLORS.length]} />
+                  ))}
+                </Pie>
+                <Tooltip contentStyle={tooltipStyle} />
+              </PieChart>
+            </ResponsiveContainer>
+          </div>
+          <div className="mt-2 flex flex-wrap items-center justify-center gap-3 text-xs">
+            {metrics.workModeData.map((s, i) => (
               <div key={s.name} className="flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: SIGNAL_COLORS[i] }} />
-                <span className="text-zinc-600 dark:text-zinc-400">{s.name.split(' ')[0]}:</span>
+                <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: WORKMODE_COLORS[i] }} />
+                <span className="text-zinc-600 dark:text-zinc-400">{s.name}:</span>
                 <span className="font-semibold text-zinc-900 dark:text-zinc-100">{s.value}</span>
               </div>
             ))}
@@ -468,25 +440,17 @@ export function OverviewPage({
 
       {/* Charts Grid Row 2 */}
       <div className="grid gap-4 lg:grid-cols-12">
-        {/* Top 10 Companies by Open Roles */}
         <div className="lg:col-span-5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-5">
           <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-            Top 10 Companies by Open Sales Roles
+            Top 10 Texas Companies by Open SDR/BDR Roles
           </h3>
-          <p className="mb-4 text-xs text-zinc-500">Highest immediate onboarding volume</p>
+          <p className="mb-4 text-xs text-zinc-500">Highest immediate cohort onboarding urgency</p>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={metrics.topCompanies} layout="vertical" margin={{ left: 10, right: 16 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke={gridColor} horizontal={false} />
                 <XAxis type="number" tick={{ fontSize: 11, fill: axisColor }} axisLine={false} tickLine={false} />
-                <YAxis
-                  type="category"
-                  dataKey="name"
-                  width={106}
-                  tick={{ fontSize: 11, fill: axisColor }}
-                  axisLine={false}
-                  tickLine={false}
-                />
+                <YAxis type="category" dataKey="name" width={114} tick={{ fontSize: 11, fill: axisColor }} axisLine={false} tickLine={false} />
                 <Tooltip contentStyle={tooltipStyle} />
                 <Bar dataKey="roles" fill="#6366f1" radius={[0, 6, 6, 0]} barSize={14} />
               </BarChart>
@@ -494,25 +458,16 @@ export function OverviewPage({
           </div>
         </div>
 
-        {/* Industries */}
         <div className="lg:col-span-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-5">
           <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-            Accounts by Industry
+            Texas Accounts by Vertical
           </h3>
-          <p className="mb-4 text-xs text-zinc-500">B2B SaaS & high-velocity tech verticals</p>
+          <p className="mb-4 text-xs text-zinc-500">B2B SaaS &amp; Cybersecurity core bullpens</p>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={metrics.industryData} margin={{ bottom: 16 }}>
+              <BarChart data={metrics.industryData} margin={{ bottom: 18 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />
-                <XAxis
-                  dataKey="industry"
-                  tick={{ fontSize: 10, fill: axisColor }}
-                  axisLine={false}
-                  tickLine={false}
-                  interval={0}
-                  angle={-18}
-                  textAnchor="end"
-                />
+                <XAxis dataKey="industry" tick={{ fontSize: 10, fill: axisColor }} axisLine={false} tickLine={false} interval={0} angle={-18} textAnchor="end" />
                 <YAxis tick={{ fontSize: 11, fill: axisColor }} axisLine={false} tickLine={false} width={26} />
                 <Tooltip contentStyle={tooltipStyle} />
                 <Bar dataKey="count" fill="#06b6d4" radius={[6, 6, 0, 0]} barSize={24} />
@@ -521,12 +476,11 @@ export function OverviewPage({
           </div>
         </div>
 
-        {/* Hiring Velocity Leaderboard */}
         <div className="lg:col-span-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-5">
           <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-            Hiring Velocity Leaders
+            Top Texas Bullpen Leaders
           </h3>
-          <p className="mb-4 text-xs text-zinc-500">Fastest sales ramp pace (roles/week)</p>
+          <p className="mb-4 text-xs text-zinc-500">Fastest SDR floor hiring in Austin &amp; DFW</p>
           <div className="space-y-2.5">
             {metrics.velocityLeaderboard.map((lead, idx) => (
               <button
@@ -536,22 +490,16 @@ export function OverviewPage({
                 className="flex w-full items-center justify-between gap-2 rounded-lg border border-zinc-100 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-zinc-950/50 px-3 py-2 text-left transition-colors hover:border-indigo-500/40"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="w-4 font-mono text-[11px] font-semibold text-zinc-400">
-                    #{idx + 1}
-                  </span>
+                  <span className="w-4 font-mono text-[11px] font-semibold text-zinc-400">#{idx + 1}</span>
                   <CompanyAvatar initials={lead.logo.initials} color={lead.logo.color} size="sm" />
                   <div className="min-w-0">
-                    <div className="truncate text-xs font-medium text-zinc-900 dark:text-zinc-100">
-                      {lead.company_name}
-                    </div>
-                    <div className="text-[10px] text-zinc-500">{lead.country}</div>
+                    <div className="truncate text-xs font-medium text-zinc-900 dark:text-zinc-100">{lead.company_name}</div>
+                    <div className="text-[10px] text-zinc-500">{lead.sub_hub || lead.metro} · {lead.work_mode}</div>
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <SignalBadge signal={lead.signal_strength} size="xs" />
-                  <span className="font-mono text-xs font-semibold text-indigo-600 dark:text-indigo-400">
-                    {lead.hiring_velocity}/w
-                  </span>
+                  <span className="font-mono text-xs font-semibold text-indigo-600 dark:text-indigo-400">{lead.open_sales_roles}r</span>
                 </div>
               </button>
             ))}

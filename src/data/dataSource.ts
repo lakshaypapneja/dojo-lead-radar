@@ -1,9 +1,9 @@
 import type { Lead, LeadsDataset, LeadStatus, AppSettings, FilterPreset } from '../types/lead';
 
 const STORAGE_KEYS = {
-  OVERRIDES: 'dojo_lead_radar_overrides_v2',
-  SETTINGS: 'dojo_lead_radar_settings_v2',
-  PRESETS: 'dojo_lead_radar_presets_v1',
+  OVERRIDES: 'dojo_lead_radar_overrides_tx_v1',
+  SETTINGS: 'dojo_lead_radar_settings_tx_v1',
+  PRESETS: 'dojo_lead_radar_presets_tx_v1',
 };
 
 export interface LeadOverride {
@@ -25,48 +25,51 @@ export const DEFAULT_SETTINGS: AppSettings = {
 
 export const DEFAULT_PRESETS: FilterPreset[] = [
   {
-    id: 'preset-hot-us',
-    name: 'High-Signal US',
+    id: 'preset-austin-inoffice',
+    name: 'Austin In-Office SDRs',
     filters: {
       search: '',
-      region: 'US',
-      country: 'All',
-      signal: 'High',
-      industry: 'All',
-      employeeRange: 'All',
-      status: 'All',
-      postedWithin: 14,
-      minOpenRoles: 5,
-    },
-  },
-  {
-    id: 'preset-hot-eu',
-    name: 'Europe Expansion (5+ roles)',
-    filters: {
-      search: '',
-      region: 'Europe',
-      country: 'All',
+      metro: 'Austin',
+      subHub: 'All',
+      workMode: 'In-Office',
       signal: 'High',
       industry: 'All',
       employeeRange: 'All',
       status: 'All',
       postedWithin: 30,
-      minOpenRoles: 5,
+      minOpenRoles: 1,
     },
   },
   {
-    id: 'preset-unworked',
-    name: 'Fresh Unworked (7d)',
+    id: 'preset-dfw-bullpens',
+    name: 'DFW High-Signal Bullpens',
     filters: {
       search: '',
-      region: 'All',
-      country: 'All',
+      metro: 'DFW',
+      subHub: 'All',
+      workMode: 'All',
+      signal: 'High',
+      industry: 'All',
+      employeeRange: 'All',
+      status: 'All',
+      postedWithin: 30,
+      minOpenRoles: 1,
+    },
+  },
+  {
+    id: 'preset-tx-fresh',
+    name: 'Fresh Texas (≤14d)',
+    filters: {
+      search: '',
+      metro: 'All',
+      subHub: 'All',
+      workMode: 'All',
       signal: 'All',
       industry: 'All',
       employeeRange: 'All',
       status: 'New',
-      postedWithin: 7,
-      minOpenRoles: 4,
+      postedWithin: 14,
+      minOpenRoles: 2,
     },
   },
 ];

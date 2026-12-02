@@ -1,4 +1,31 @@
-import type { LeadStatus, SignalStrength } from '../../types/lead';
+import type { LeadStatus, SignalStrength, TexasMetro, WorkMode } from '../../types/lead';
+
+export function WorkModeBadge({ mode }: { mode?: WorkMode }) {
+  const m: WorkMode = mode || 'In-Office';
+  const styles: Record<WorkMode, string> = {
+    'In-Office': 'bg-indigo-500/12 text-indigo-600 dark:text-indigo-300 border-indigo-500/30',
+    Hybrid: 'bg-cyan-500/12 text-cyan-700 dark:text-cyan-300 border-cyan-500/30',
+    Remote: 'bg-zinc-500/10 text-zinc-600 dark:text-zinc-400 border-zinc-500/25',
+  };
+  return (
+    <span className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ${styles[m]}`}>
+      {m}
+    </span>
+  );
+}
+
+export function MetroBadge({ metro, subHub }: { metro?: TexasMetro; subHub?: string }) {
+  const m = metro || 'Austin';
+  const style =
+    m === 'Austin'
+      ? 'bg-violet-500/12 text-violet-700 dark:text-violet-300 border-violet-500/25'
+      : 'bg-sky-500/12 text-sky-700 dark:text-sky-300 border-sky-500/25';
+  return (
+    <span className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ${style}`}>
+      {m}{subHub && subHub !== m ? ` · ${subHub}` : ''}
+    </span>
+  );
+}
 
 export function SignalBadge({ signal, size = 'sm' }: { signal: SignalStrength; size?: 'xs' | 'sm' }) {
   const styles: Record<SignalStrength, string> = {
